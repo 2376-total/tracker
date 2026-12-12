@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION whenever you change index.html so phones pick up the update.
-const VERSION = 'tracker-v1';
+const VERSION = 'tracker-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

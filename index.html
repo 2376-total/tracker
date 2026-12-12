@@ -2,7 +2,7 @@
 <html lang="en" data-skin="graphite">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Calorie and weight tracker</title>
 <meta name="description" content="Calorie and weight tracker">
 <link rel="manifest" href="manifest.webmanifest">
@@ -162,8 +162,8 @@ nav .tb[aria-selected=true] svg{stroke:var(--acc)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:8;background:var(--s2);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgb(0 0 0/.45);font-size:15px;max-width:calc(100vw - 32px)}
 .toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toast button{height:40px;padding:0 14px;color:var(--acc);font-weight:600;border-radius:10px}
-.scrim{position:fixed;inset:0;z-index:10;background:rgb(0 0 0/.6);display:flex;align-items:flex-end;justify-content:center}
-.sheet{width:100%;max-width:560px;max-height:90vh;overflow:auto;background:var(--s1);border-radius:26px 26px 0 0;padding:10px 18px calc(24px + env(safe-area-inset-bottom))}
+.scrim{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100%);z-index:10;background:rgb(0 0 0/.6);display:flex;align-items:flex-end;justify-content:center;overscroll-behavior:contain}
+.sheet{width:100%;max-width:560px;max-height:calc(var(--vh,100vh) - 16px);overflow:auto;background:var(--s1);border-radius:26px 26px 0 0;padding:10px 18px calc(24px + env(safe-area-inset-bottom))}
 .grab{width:40px;height:5px;border-radius:5px;background:var(--line);margin:0 auto 10px}
 .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .shead h1{font-size:26px}
@@ -734,6 +734,10 @@ $('#clrBtn').addEventListener('click',()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 if(location.hash==='#weight')tab='wt';
 render();
+/* keep the add/settings panels above the on-screen keyboard */
+const vv=window.visualViewport;
+function fitVV(){if(!vv)return;const r=document.documentElement.style;r.setProperty('--vh',vv.height+'px');r.setProperty('--vt',vv.offsetTop+'px')}
+if(vv){vv.addEventListener('resize',fitVV);vv.addEventListener('scroll',fitVV);fitVV()}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
