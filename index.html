@@ -57,6 +57,8 @@ main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 h2{font-size:15px;font-weight:500;color:var(--mute);margin:0 0 12px}
 .daynav{display:flex;align-items:center;justify-content:space-between;margin:2px 0 12px}
 .daynav span{font-weight:600}
+.dl2{font-weight:600;min-height:44px;padding:0 14px;border-radius:12px}
+.dl2.away{color:var(--acc)}
 .hero{display:grid;justify-items:center;padding:24px 18px 20px}
 .ringbox{position:relative;width:min(220px,62vw);aspect-ratio:1}
 .ringbox svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -108,6 +110,9 @@ li.it.ed{background:var(--s2);border-radius:12px}
 .wb .col i{position:absolute;left:0;right:0;bottom:0;background:var(--acc);opacity:.45;border-radius:10px}
 .wb.sel .col i{opacity:1}
 .wb.over .col i{background:var(--warn)}
+.wb.fut .col{background:transparent;box-shadow:inset 0 0 0 1.5px var(--s2)}
+.wb.fut .col i{opacity:.3}
+.wb.fut.sel .col i{opacity:.6}
 .wb .d{font-size:13px;color:var(--mute)}
 .wb.sel .d{color:var(--ink);font-weight:600}
 .tl{position:absolute;left:-4px;right:-4px;border-top:1.5px dashed var(--mute);opacity:.55;pointer-events:none;bottom:calc(25px + var(--ch) * var(--f))}
@@ -207,7 +212,7 @@ textarea{height:96px;padding:12px 14px;font-size:14px;resize:vertical;line-heigh
 <section id="v-cal">
   <div class="daynav">
     <button id="prev" class="icon" aria-label="Previous day"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <span id="dayLbl">Today</span>
+    <button id="dayLbl" class="dl2">Today</button>
     <button id="next" class="icon" aria-label="Next day"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
   </div>
   <div class="card hero" id="hero">
@@ -364,6 +369,7 @@ const THEMES=[
  {id:'gold',name:'Gold',bg:'#12100a',s:'#26221a',a:'#e6c36a'},
  {id:'coffee',name:'Coffee',bg:'#14100d',s:'#29211b',a:'#d4a373'}
 ];
+const MAXAHEAD=60;
 const DEF={theme:'graphite',goal:170,start:194,kcal:2150,maint:2650};
 
 /* ---------- state ---------- */
@@ -440,15 +446,18 @@ function render(){
 }
 function dayName(k){
   const t=today();
-  if(k===t)return'Today';if(k===addDays(t,-1))return'Yesterday';
+  if(k===t)return'Today';if(k===addDays(t,-1))return'Yesterday';if(k===addDays(t,1))return'Tomorrow';
   return `${DOW[parse(k).getDay()].slice(0,3)}, ${nice(k)}`;
 }
 function renderCal(){
   const st=S.settings,e=ents(cur);
   const eaten=e.reduce((s,x)=>s+x.kcal,0);
   const left=st.kcal-eaten;
+  const fut=cur>today();
   $('#dayLbl').textContent=dayName(cur);
-  $('#next').disabled=cur>=today();
+  $('#dayLbl').classList.toggle('away',cur!==today());
+  $('#dayLbl').setAttribute('aria-label',cur===today()?'Today':`${dayName(cur)}. Tap to go back to today`);
+  $('#next').disabled=cur>=addDays(today(),MAXAHEAD);
   $('#hero').classList.toggle('over',left<0);
   $('#left').textContent=fmt(Math.abs(left));
   $('#leftLbl').textContent=left>=0?'kcal left':'kcal over';
@@ -456,17 +465,19 @@ function renderCal(){
   $('#arc').setAttribute('stroke-dasharray',`${fr*C} ${C}`);
   $('#eaten').textContent=fmt(eaten);$('#target').textContent=fmt(st.kcal);
   $('#list').innerHTML=e.length?e.slice().sort((a,b)=>a.t-b.t).map(x=>{
-    const sub=x.t?new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+    const sub=fut?'Planned':x.t?new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
     return `<li class="it${x.id===editId?' ed':''}"><button class="row" data-edit="${esc(x.id)}"><span class="t"><span>${esc(x.label||'Quick add')}</span><span>${esc(sub||'Tap to edit')}</span></span><b>${fmt(x.kcal)}</b></button><button class="x" data-del="${esc(x.id)}" aria-label="Delete entry"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></li>`;
-  }).join(''):`<li class="empty">${cur===today()?'Nothing logged yet today. Tap + to add a meal.':'Nothing logged this day. Tap + to add one.'}</li>`;
+  }).join(''):`<li class="empty">${cur===today()?'Nothing logged yet today. Tap + to add a meal.':fut?'Nothing planned for this day yet. Tap + to plan a meal.':'Nothing logged this day. Tap + to add one.'}</li>`;
   const ks=[...Array(7)].map((_,i)=>addDays(cur,i-6)),vs=ks.map(dayKcal);
   const mx=Math.max(st.kcal*1.25,...vs.filter(v=>v!=null));
-  $('#week').innerHTML=ks.map((k,i)=>{const v=vs[i];const c=(v!=null&&v>st.kcal*1.03?' over':'')+(k===cur?' sel':'');
+  $('#week').innerHTML=ks.map((k,i)=>{const v=vs[i];const c=(v!=null&&v>st.kcal*1.03?' over':'')+(k===cur?' sel':'')+(k>today()?' fut':'');
     return `<button class="wb${c}" data-day="${k}" aria-label="${DOW[parse(k).getDay()]}: ${v==null?'not logged':fmt(v)+' kcal'}"><span class="col"><i style="height:${v==null?0:Math.max(v/mx*100,3)}%"></i></span><span class="d">${DOW[parse(k).getDay()][0]}</span></button>`}).join('')+`<div class="tl" style="--f:${st.kcal/mx}"></div>`;
-  const lv=vs.filter(v=>v!=null);
-  if(lv.length){const avg=lv.reduce((a,b)=>a+b)/lv.length,df=st.maint-avg;
-    $('#wsum').innerHTML=`<span>Average <b>${fmt(avg)}</b> kcal · <b>${fmt(Math.abs(df))}</b> ${df>=0?'deficit':'surplus'}</span><span>${lv.length}/7 days logged</span>`;
-  }else $('#wsum').innerHTML='<span>No days logged in this week yet</span>';
+  const tdy=today(),pk=ks.filter(k=>k<=tdy),lv=pk.map(dayKcal).filter(v=>v!=null),fv=ks.filter(k=>k>tdy).map(dayKcal).filter(v=>v!=null);
+  const avgTxt=a=>{const avg=a.reduce((x,y)=>x+y)/a.length,df=st.maint-avg;return `<b>${fmt(avg)}</b> kcal · <b>${fmt(Math.abs(df))}</b> ${df>=0?'deficit':'surplus'}`};
+  const plan=fv.length?`${fv.length} day${fv.length===1?'':'s'} planned`:'';
+  if(lv.length)$('#wsum').innerHTML=`<span>Average ${avgTxt(lv)}</span><span>${lv.length}/${pk.length} days logged${plan?' · '+plan:''}</span>`;
+  else if(fv.length)$('#wsum').innerHTML=`<span>Planned average ${avgTxt(fv)}</span><span>${plan}</span>`;
+  else $('#wsum').innerHTML=`<span>${pk.length?'No days logged in this week yet':'Nothing planned for these days yet'}</span>`;
 }
 function renderWt(){
   const st=S.settings,s=stats();
@@ -574,7 +585,7 @@ $('#undo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toas
 
 /* ---------- calorie events ---------- */
 const shake=i=>{i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus()};
-const lower=k=>{const n=dayName(k);return n==='Today'||n==='Yesterday'?n.toLowerCase():n};
+const lower=k=>{const n=dayName(k);return n==='Today'||n==='Yesterday'||n==='Tomorrow'?n.toLowerCase():n};
 let mode=null;
 function openAdd(m,id){
   mode=m;$('#addS').hidden=false;document.body.style.overflow='hidden';
@@ -624,7 +635,8 @@ $('#list').addEventListener('click',e=>{
   if(ed)openAdd('food',ed.dataset.edit);
 });
 $('#prev').addEventListener('click',()=>{cur=addDays(cur,-1);renderCal()});
-$('#next').addEventListener('click',()=>{if(cur<today()){cur=addDays(cur,1);renderCal()}});
+$('#next').addEventListener('click',()=>{if(cur<addDays(today(),MAXAHEAD)){cur=addDays(cur,1);renderCal()}});
+$('#dayLbl').addEventListener('click',()=>{if(cur!==today()){cur=today();renderCal()}});
 $('#week').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b){cur=b.dataset.day;renderCal()}});
 
 /* ---------- weight events ---------- */
